@@ -233,75 +233,18 @@
   }
 
   $("btn-grok-oauth-login").addEventListener("click", async () => {
-    if (grokPollTimer) { clearTimeout(grokPollTimer); grokPollTimer = null; }
     const codeBox = $("grok-oauth-code");
     const statusEl = $("cfg-status");
     statusEl.textContent = "正在请求授权码…";
-    try {
-      const resp = await fetch(GROK_OAUTH.deviceEndpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          client_id: GROK_OAUTH.clientId,
-          scope: GROK_OAUTH.scope,
-        }),
-      });
-      const data = await resp.json();
-      if (!resp.ok || !data.device_code || !data.user_code) {
-        throw new Error(data.error_description || data.error || `HTTP ${resp.status}`);
+    chrome.runtime.sendMessage({ type: "CCAGENT_GROK_OAUTH_START" }, (res) => {
+      if (chrome.runtime.lastError || !res || !res.ok) {
+        statusEl.textContent = (res && res.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || "发起授权失败";
+        return;
       }
-      const verifyUrl = data.verification_uri_complete || data.verification_uri || "https://auth.x.ai/oauth2/device";
-      codeBox.textContent = `授权短码：${data.user_code}（请在打开的官方页确认）`;
+      codeBox.textContent = `授权短码：${res.user_code}（请在打开的官方页确认，后台会自动完成连接）`;
       codeBox.classList.remove("hidden");
-      statusEl.textContent = "等待确认…";
-      chrome.tabs.create({ url: verifyUrl });
-
-      const deadline = Date.now() + (Number(data.expires_in) || 600) * 1000;
-      let intervalMs = Math.max(3, Number(data.interval) || 5) * 1000;
-      const poll = async () => {
-        if (Date.now() > deadline) {
-          statusEl.textContent = "授权码已过期";
-          return;
-        }
-        try {
-          const tr = await fetch(GROK_OAUTH.tokenEndpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-              client_id: GROK_OAUTH.clientId,
-              device_code: data.device_code,
-            }),
-          });
-          const td = await tr.json();
-          if (tr.ok && td.access_token) {
-            await applyGrokOAuthToken({
-              accessToken: td.access_token,
-              refreshToken: td.refresh_token || "",
-              expiresAt: Date.now() + (Number(td.expires_in) || 3600) * 1000,
-            });
-            codeBox.classList.add("hidden");
-            statusEl.textContent = "✅ 已连接 Grok 订阅";
-            return;
-          }
-          if (td.error === "authorization_pending") {
-            grokPollTimer = setTimeout(poll, intervalMs);
-            return;
-          }
-          if (td.error === "slow_down") {
-            intervalMs += 3000;
-            grokPollTimer = setTimeout(poll, intervalMs);
-            return;
-          }
-          statusEl.textContent = td.error_description || td.error || "授权未完成";
-        } catch (_) {
-          grokPollTimer = setTimeout(poll, intervalMs);
-        }
-      };
-      grokPollTimer = setTimeout(poll, intervalMs);
-    } catch (err) {
-      statusEl.textContent = err.message || "授权失败";
-    }
+      statusEl.textContent = "后台轮询授权中…";
+    });
   });
 
   $("btn-grok-oauth-logout").addEventListener("click", async () => {

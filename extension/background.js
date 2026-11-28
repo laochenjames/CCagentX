@@ -1,5 +1,13 @@
 const MAX_CACHE_ENTRIES = 80;
 const MAX_HISTORY_ENTRIES = 50;
+const GROK_OAUTH = {
+  clientId: "b1a00492-073a-47ea-816f-4c329264a828",
+  scope: "openid offline_access grok-cli:access api:access",
+  deviceEndpoint: "https://auth.x.ai/oauth2/device/code",
+  tokenEndpoint: "https://auth.x.ai/oauth2/token",
+  revokeEndpoint: "https://auth.x.ai/oauth2/revoke",
+};
+let _grokPollTimer = null;
 let _storageLock = Promise.resolve();
 
 function withStorageLock(fn) {
@@ -227,8 +235,85 @@ async function callProviderDirect({ provider, model, apiKey, prompt, images, web
   return { markdown: text, model: mdl };
 }
 
+async function startGrokOAuthFlow() {
+  if (_grokPollTimer) { clearTimeout(_grokPollTimer); _grokPollTimer = null; }
+  const resp = await fetch(GROK_OAUTH.deviceEndpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: GROK_OAUTH.clientId,
+      scope: GROK_OAUTH.scope,
+    }),
+  });
+  const data = await resp.json();
+  if (!resp.ok || !data.device_code || !data.user_code) {
+    throw new Error(data.error_description || data.error || `HTTP ${resp.status}`);
+  }
+  const verifyUrl = data.verification_uri_complete || data.verification_uri || "https://auth.x.ai/oauth2/device";
+  await chrome.storage.local.set({ ccGrokOAuthPending: { userCode: data.user_code, ts: Date.now() } });
+  chrome.tabs.create({ url: verifyUrl });
+
+  const deadline = Date.now() + (Number(data.expires_in) || 600) * 1000;
+  let intervalMs = Math.max(3, Number(data.interval) || 5) * 1000;
+
+  const poll = async () => {
+    if (Date.now() > deadline) {
+      await chrome.storage.local.remove("ccGrokOAuthPending");
+      return;
+    }
+    try {
+      const tr = await fetch(GROK_OAUTH.tokenEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+          client_id: GROK_OAUTH.clientId,
+          device_code: data.device_code,
+        }),
+      });
+      const td = await tr.json();
+      if (tr.ok && td.access_token) {
+        const oauthObj = {
+          accessToken: td.access_token,
+          refreshToken: td.refresh_token || "",
+          expiresAt: Date.now() + (Number(td.expires_in) || 3600) * 1000,
+        };
+        const { ccByok = {} } = await chrome.storage.local.get("ccByok");
+        const nextByok = {
+          provider: "xai",
+          model: (ccByok.provider === "xai" && ccByok.model) ? ccByok.model : "grok-4.3",
+          api_key: oauthObj.accessToken,
+        };
+        await chrome.storage.local.set({ ccGrokOAuth: oauthObj, ccByok: nextByok });
+        await chrome.storage.local.remove("ccGrokOAuthPending");
+        return;
+      }
+      if (td.error === "authorization_pending") {
+        _grokPollTimer = setTimeout(poll, intervalMs);
+        return;
+      }
+      if (td.error === "slow_down") {
+        intervalMs += 3000;
+        _grokPollTimer = setTimeout(poll, intervalMs);
+        return;
+      }
+      await chrome.storage.local.remove("ccGrokOAuthPending");
+    } catch (_) {
+      _grokPollTimer = setTimeout(poll, intervalMs);
+    }
+  };
+  _grokPollTimer = setTimeout(poll, intervalMs);
+  return { ok: true, user_code: data.user_code };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== "object") return;
+  if (msg.type === "CCAGENT_GROK_OAUTH_START") {
+    startGrokOAuthFlow()
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: (err && err.message) || "发起授权失败" }));
+    return true;
+  }
   if (msg.type === "CCAGENT_LENS_ANALYZE") {
     (async () => {
       try {
