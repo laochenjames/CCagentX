@@ -1,0 +1,228 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 380px;
+  max-height: 540px;
+  display: flex;
+  flex-direction: column;
+  background: #f8f6f2;
+  color: #1f1b16;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+}
+.hidden { display: none !important; }
+.pp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #e6dfd5;
+}
+.pp-brand {
+  font-size: 14px;
+  font-weight: 700;
+}
+.pp-tabs {
+  display: flex;
+  gap: 6px;
+}
+.pp-tab {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #dfd6c8;
+  background: #f8f6f2;
+  color: #4b433b;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pp-tab.active {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+.pp-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+}
+.pp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pp-muted {
+  font-size: 12px;
+  color: #78716c;
+}
+.pp-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid #d6cdc0;
+  background: #ffffff;
+  color: #1f1b16;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pp-btn:hover { border-color: #c2410c; }
+.pp-btn.primary {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+.pp-box {
+  background: #ffffff;
+  border: 1px solid #e6dfd5;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pp-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+.pp-badge {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f3f1ec;
+  color: #78716c;
+}
+.pp-badge.connected {
+  background: #dcfce7;
+  color: #166534;
+}
+.pp-code {
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fff7ed;
+  border: 1px dashed #fb923c;
+  color: #9a3412;
+}
+.pp-row-btns {
+  display: flex;
+  gap: 8px;
+}
+.pp-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pp-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #dfd6c8;
+  background: #f8f6f2;
+  color: #1f1b16;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pp-pill.active {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+.pp-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #57534e;
+}
+.pp-input {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid #d6cdc0;
+  background: #faf8f5;
+  color: #1f1b16;
+  font-size: 12px;
+}
+.pp-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  color: #1f1b16 !important;
+  cursor: pointer;
+}
+.pp-save-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pp-status {
+  font-size: 12px;
+  color: #166534;
+}
+.pp-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pp-empty {
+  text-align: center;
+  padding: 28px 12px;
+  color: #78716c;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.pp-hist-item {
+  background: #ffffff;
+  border: 1px solid #e6dfd5;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.pp-hist-head {
+  padding: 9px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pp-hist-head:hover {
+  background: #faf7f2;
+}
+.pp-hist-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #78716c;
+}
+.pp-hist-tag {
+  color: #c2410c;
+  font-weight: 600;
+}
+.pp-hist-snippet {
+  font-size: 12.5px;
+  color: #1f1b16;
+  line-height: 1.45;
+}
+.pp-hist-detail {
+  padding: 10px;
+  border-top: 1px solid #eee7dd;
+  background: #faf8f5;
+  font-size: 12.5px;
+  line-height: 1.6;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.pp-hist-detail h4 { margin: 8px 0 4px; font-size: 13px; }
+.pp-hist-detail h4:first-child { margin-top: 0; }
+.pp-hist-detail p { margin: 0 0 6px; }
+.pp-hist-detail ul, .pp-hist-detail ol { margin: 0 0 6px; padding-left: 16px; }
+.pp-hist-actions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}

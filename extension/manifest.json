@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "CCagentX - 对我有什么用",
+  "version": "1.0.0",
+  "description": "逛 X (Twitter) 一键按你的视角（赚钱/交易/认知/自定义）拆解推文，推文下方直接出结果，纯本地直连 Grok / Gemini / DeepSeek。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://api.x.ai/*",
+    "https://auth.x.ai/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.deepseek.com/*",
+    "https://pbs.twimg.com/*"
+  ],
+  "action": {
+    "default_title": "CCagentX · 历史与设置",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

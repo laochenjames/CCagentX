@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CCagentX · 对我有什么用</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="pp-header">
+    <div class="pp-brand">🎯 CCagentX</div>
+    <div class="pp-tabs" role="tablist">
+      <button id="tab-history" class="pp-tab active" type="button">历史</button>
+      <button id="tab-settings" class="pp-tab" type="button">设置</button>
+    </div>
+  </header>
+
+  <main class="pp-main">
+    <section id="panel-history" class="pp-panel">
+      <div class="pp-bar">
+        <span id="history-count" class="pp-muted">共 0 条记录</span>
+        <button id="btn-clear-history" class="pp-btn" type="button">清空历史</button>
+      </div>
+      <div id="history-list" class="pp-history-list"></div>
+    </section>
+
+    <section id="panel-settings" class="pp-panel hidden">
+      <div class="pp-box">
+        <div class="pp-box-head">
+          <strong>默认视角</strong>
+        </div>
+        <div class="pp-pills">
+          <button class="pp-pill" data-persona="money" type="button">💰 赚钱</button>
+          <button class="pp-pill" data-persona="invest" type="button">📈 交易</button>
+          <button class="pp-pill" data-persona="learn" type="button">🧠 认知</button>
+          <button class="pp-pill" data-persona="custom" type="button">✏️ 自定义</button>
+        </div>
+        <input id="cfg-custom-persona" class="pp-input hidden" type="text" placeholder="我是谁 / 我想要什么（如：独立开发者，想找 AI 副业方向）">
+      </div>
+
+      <div class="pp-box">
+        <div class="pp-box-head">
+          <strong>⚡ Grok 订阅一键登录</strong>
+          <span id="grok-oauth-badge" class="pp-badge">未登录</span>
+        </div>
+        <div id="grok-oauth-code" class="pp-code hidden"></div>
+        <div class="pp-row-btns">
+          <button id="btn-grok-oauth-login" class="pp-btn primary" type="button">登录 Grok 订阅</button>
+          <button id="btn-grok-oauth-logout" class="pp-btn hidden" type="button">退出</button>
+        </div>
+      </div>
+
+      <div class="pp-box pp-form">
+        <label>
+          <span>模型厂商（纯本地直连，不经任何中转服务器）</span>
+          <select id="cfg-provider" class="pp-input">
+            <option value="xai">xAI Grok（推荐）</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="deepseek">DeepSeek</option>
+          </select>
+        </label>
+        <label>
+          <span>模型名称（留空用默认）</span>
+          <input id="cfg-model" class="pp-input" type="text" placeholder="如 grok-4.3 / gemini-4-hydrogen / deepseek-chat">
+        </label>
+        <label>
+          <span>API Key（必填，或上方登录 Grok 订阅）</span>
+          <input id="cfg-key" class="pp-input" type="password" placeholder="xai-... / AIza... / sk-...">
+        </label>
+        <label class="pp-check">
+          <input id="cfg-web-search" type="checkbox">
+          <span>联网查证（Grok 搜 X / Gemini 搜网页）</span>
+        </label>
+        <label class="pp-check">
+          <input id="cfg-no-thinking" type="checkbox">
+          <span>关闭思考（省额度/更快）</span>
+        </label>
+        <label class="pp-check">
+          <input id="cfg-x-video" type="checkbox">
+          <span>看视频（仅 Grok 联网时生效，较耗额度）</span>
+        </label>
+        <div class="pp-save-row">
+          <button id="btn-save-settings" class="pp-btn primary" type="button">保存设置</button>
+          <span id="cfg-status" class="pp-status"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
