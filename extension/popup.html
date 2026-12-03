@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CCagentX · 对我有什么用</title>
+  <title>什么值得看 · CCagentX</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="pp-header">
-    <div class="pp-brand">🎯 CCagentX</div>
+    <div class="pp-brand"><img class="pp-logo" src="icons/icon48.png" alt="CC"><span>什么值得看</span></div>
     <div class="pp-tabs" role="tablist">
       <button id="tab-history" class="pp-tab active" type="button">历史</button>
       <button id="tab-settings" class="pp-tab" type="button">设置</button>
@@ -19,7 +19,10 @@
     <section id="panel-history" class="pp-panel">
       <div class="pp-bar">
         <span id="history-count" class="pp-muted">共 0 条记录</span>
-        <button id="btn-clear-history" class="pp-btn" type="button">清空历史</button>
+        <div style="display:flex;gap:6px;">
+          <button id="btn-open-library" class="pp-btn primary" type="button">📚 打开收录库</button>
+          <button id="btn-clear-history" class="pp-btn" type="button">清空历史</button>
+        </div>
       </div>
       <div id="history-list" class="pp-history-list"></div>
     </section>
@@ -36,6 +39,17 @@
           <button class="pp-pill" data-persona="custom" type="button">✏️ 自定义</button>
         </div>
         <input id="cfg-custom-persona" class="pp-input hidden" type="text" placeholder="我是谁 / 我想要什么（如：独立开发者，想找 AI 副业方向）">
+        <div class="pp-sub-label">视角限定（可选）：让判断和建议贴合你的身份，留空则不限定。写「身份 + 在做的事 + 约束」，越具体越准</div>
+        <input id="cfg-q-money" class="pp-input cfg-q" data-lens="money" type="text" maxlength="60" placeholder="💰 赚钱：如 独立开发者，做 Chrome 插件，预算低">
+        <input id="cfg-q-invest" class="pp-input cfg-q" data-lens="invest" type="text" maxlength="60" placeholder="📈 交易：如 只做加密和美股短线，不碰期权">
+        <input id="cfg-q-learn" class="pp-input cfg-q" data-lens="learn" type="text" maxlength="60" placeholder="🧠 认知：如 想补金融和心理学，每天只有半小时">
+        <div class="pp-sub-label">自选视角（CC 旁快捷切换 + 自动过滤同时使用，至少保留 1 个）</div>
+        <div class="pp-switch-checks">
+          <label class="pp-mini-check"><input type="checkbox" class="cfg-sw-p" value="money" checked><span>💰 赚钱</span></label>
+          <label class="pp-mini-check"><input type="checkbox" class="cfg-sw-p" value="invest" checked><span>📈 交易</span></label>
+          <label class="pp-mini-check"><input type="checkbox" class="cfg-sw-p" value="learn" checked><span>🧠 认知</span></label>
+          <label class="pp-mini-check"><input type="checkbox" class="cfg-sw-p" value="custom" checked><span>✏️ 自定义</span></label>
+        </div>
       </div>
 
       <div class="pp-box">
@@ -68,11 +82,50 @@
           <input id="cfg-key" class="pp-input" type="password" placeholder="xai-... / AIza... / sk-...">
         </label>
         <label class="pp-check">
+          <input id="cfg-auto-filter" type="checkbox">
+          <span>自动过滤与收录：自动判断视口附近推文，命中的收录进本地库</span>
+        </label>
+        <div class="pp-muted" style="font-size:11.5px;line-height:1.5;margin:-4px 0 6px 22px;">
+          默认关闭。开启后推文文字会批量发给上方模型厂商（不含图片），命中推文保存在本地收录库（最多 500 条）。
+          <div id="filter-stats">今日已判断 0 条</div>
+          <div id="filter-stats-detail">命中 0 · ? 0 · 0 0 · 跳过 0 · 分析 0/0</div>
+          <div id="bg-auth-expired-banner" style="display:none;color:#dc2626;font-weight:600;margin-top:2px;">自动分析已暂停：登录已过期，请重新登录</div>
+          <div id="lib-metrics">收录库：共 0 条 · 未深入/漏看 0 · 👍 率 —</div>
+          <button id="btn-copy-feedback" class="pp-btn" type="button" style="margin-top:4px;">复制漏判反馈（0）</button>
+        </div>
+        <label>
+          <span>抓取范围</span>
+          <select id="cfg-capture-mode" class="pp-input">
+            <option value="dwell">停留约 1 秒或点进去（默认，省额度）</option>
+            <option value="all">全域（进入预渲染区即抓，更耗额度）</option>
+          </select>
+        </label>
+        <label>
+          <span>过滤用模型（可选，留空沿用主模型）</span>
+          <input id="cfg-filter-model" class="pp-input" type="text" placeholder="留空则与上方主模型一致">
+        </label>
+        <label>
+          <span>每日过滤上限（默认 1500）</span>
+          <input id="cfg-filter-cap" class="pp-input" type="number" min="50" max="10000" step="50" value="1500">
+        </label>
+        <label>
+          <span>每日自动分析上限（默认 100）</span>
+          <input id="cfg-analysis-cap" class="pp-input" type="number" min="1" max="5000" step="10" value="100">
+        </label>
+        <details style="margin:6px 0 8px;">
+          <summary style="cursor:pointer;font-size:12px;font-weight:600;color:#44403c;">判断日志（最近 1000 条，可按作者搜索）</summary>
+          <div style="display:flex;gap:6px;margin:6px 0;">
+            <input id="filter-log-search" class="pp-input" type="text" placeholder="按作者搜索…" style="flex:1;">
+            <button id="btn-clear-filter-log" class="pp-btn" type="button">清空日志</button>
+          </div>
+          <div id="filter-log-list" style="max-height:180px;overflow-y:auto;font-size:11.5px;line-height:1.45;border:1px solid rgba(120,113,108,0.2);border-radius:6px;padding:6px;background:#fff;"></div>
+        </details>
+        <label class="pp-check">
           <input id="cfg-web-search" type="checkbox">
-          <span>联网查证（Grok 搜 X / Gemini 搜网页）</span>
+          <span>交易视角联网查证（较耗额度；深挖始终联网）</span>
         </label>
         <label class="pp-check">
-          <input id="cfg-no-thinking" type="checkbox">
+          <input id="cfg-no-thinking" type="checkbox" checked>
           <span>关闭思考（省额度/更快）</span>
         </label>
         <label class="pp-check">

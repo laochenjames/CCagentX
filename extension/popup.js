@@ -33,6 +33,10 @@
     };
     const inlineFmt = (raw) => {
       let s = escapeHtml(raw);
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+        const cleanUrl = url.replace(/&amp;/g, "&");
+        return `<a href="${escapeHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      });
       s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
       s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
       return s;
@@ -97,7 +101,8 @@
     arr.forEach((item) => {
       const card = document.createElement("div");
       card.className = "pp-hist-item";
-      const tag = PERSONA_LABELS[item.persona_id] || item.persona_id || "";
+      const baseTag = PERSONA_LABELS[item.persona_id] || item.persona_id || "";
+      const tag = item.depth === "deep" ? `${baseTag} · 🔍深挖` : baseTag;
 
       const head = document.createElement("div");
       head.className = "pp-hist-head";
@@ -147,6 +152,10 @@
     });
   }
 
+  $("btn-open-library").addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("library.html") });
+  });
+
   $("btn-clear-history").addEventListener("click", async () => {
     await chrome.storage.local.set({ ccLensHistory: [], ccLensCache: {} });
     renderHistory([]);
@@ -172,14 +181,75 @@
     chrome.storage.local.set({ ccLensCustom: state.customPersona });
   });
 
+  function saveQualifiers() {
+    const map = {};
+    document.querySelectorAll(".cfg-q").forEach((i) => {
+      map[i.dataset.lens] = (i.value || "").trim().slice(0, 60);
+    });
+    chrome.storage.local.set({ ccLensQualifiers: map });
+  }
+  document.querySelectorAll(".cfg-q").forEach((i) => i.addEventListener("input", saveQualifiers));
+
+  function getSelectedSwitchPersonas() {
+    const vals = [];
+    document.querySelectorAll(".cfg-sw-p").forEach((cb) => {
+      if (cb.checked) vals.push(cb.value);
+    });
+    return vals.length ? vals : ["money"];
+  }
+
+  document.querySelectorAll(".cfg-sw-p").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const checked = document.querySelectorAll(".cfg-sw-p:checked");
+      if (!checked.length) {
+        cb.checked = true;
+        return;
+      }
+      chrome.storage.local.set({ ccSwitchPersonas: getSelectedSwitchPersonas() });
+    });
+  });
+
+  $("cfg-auto-filter").addEventListener("change", async () => {
+    const { ccGenOpts } = await chrome.storage.local.get("ccGenOpts");
+    await chrome.storage.local.set({
+      ccGenOpts: { ...(ccGenOpts || {}), auto_filter: Boolean($("cfg-auto-filter").checked) },
+    });
+  });
+
+  $("cfg-capture-mode").addEventListener("change", async () => {
+    const { ccGenOpts } = await chrome.storage.local.get("ccGenOpts");
+    await chrome.storage.local.set({
+      ccGenOpts: { ...(ccGenOpts || {}), capture_mode: $("cfg-capture-mode").value === "all" ? "all" : "dwell" },
+    });
+  });
+
+  $("btn-copy-feedback").addEventListener("click", async () => {
+    const { ccFilterFeedback } = await chrome.storage.local.get("ccFilterFeedback");
+    const arr = Array.isArray(ccFilterFeedback) ? ccFilterFeedback : [];
+    if (!arr.length) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(arr, null, 2));
+      const btn = $("btn-copy-feedback");
+      btn.textContent = "已复制";
+      setTimeout(() => { btn.textContent = `复制漏判反馈（${arr.length}）`; }, 1400);
+    } catch (_) {}
+  });
+
   $("btn-save-settings").addEventListener("click", async () => {
     const provider = $("cfg-provider").value || "xai";
     const model = ($("cfg-model").value || "").trim();
     const api_key = ($("cfg-key").value || "").trim();
+    const capVal = Math.max(50, Math.min(10000, Number($("cfg-filter-cap").value) || 1500));
+    const analysisCapVal = Math.max(1, Math.min(5000, Number($("cfg-analysis-cap").value) || 100));
     const genOpts = {
       web_search: Boolean($("cfg-web-search").checked),
       no_thinking: Boolean($("cfg-no-thinking").checked),
       x_video: Boolean($("cfg-x-video").checked),
+      auto_filter: Boolean($("cfg-auto-filter").checked),
+      capture_mode: $("cfg-capture-mode").value === "all" ? "all" : "dwell",
+      filter_model: ($("cfg-filter-model").value || "").trim(),
+      filter_daily_cap: capVal,
+      analysis_daily_cap: analysisCapVal,
     };
     state.byok = { provider, model, api_key };
     await chrome.storage.local.set({
@@ -282,19 +352,116 @@
       "ccGrokOAuth",
       "ccLensPersona",
       "ccLensCustom",
+      "ccSwitchPersonas",
       "ccLensHistory",
+      "ccFilterStats",
+      "ccFilterFeedback",
+      "ccFilterLog",
+      "ccLensQualifiers",
+      "ccLibrary",
     ]);
     state.persona = data.ccLensPersona || "money";
     state.customPersona = data.ccLensCustom || "";
     state.byok = data.ccByok || { provider: "xai", model: "", api_key: "" };
     const genOpts = data.ccGenOpts || {};
+    const swList = Array.isArray(data.ccSwitchPersonas) && data.ccSwitchPersonas.length
+      ? data.ccSwitchPersonas
+      : ["money", "invest", "learn", "custom"];
+    document.querySelectorAll(".cfg-sw-p").forEach((cb) => {
+      cb.checked = swList.includes(cb.value);
+    });
 
     $("cfg-provider").value = state.byok.provider || "xai";
     $("cfg-model").value = state.byok.model || "";
     $("cfg-key").value = state.byok.api_key || "";
     $("cfg-custom-persona").value = state.customPersona;
-    $("cfg-web-search").checked = Boolean(genOpts.web_search);
-    $("cfg-no-thinking").checked = Boolean(genOpts.no_thinking);
+    $("cfg-web-search").checked = genOpts.web_search !== undefined ? Boolean(genOpts.web_search) : false;
+    $("cfg-auto-filter").checked = Boolean(genOpts.auto_filter);
+    $("cfg-capture-mode").value = genOpts.capture_mode === "all" ? "all" : "dwell";
+    $("cfg-filter-model").value = genOpts.filter_model || "";
+    const dailyCap = Math.max(50, Math.min(10000, Number(genOpts.filter_daily_cap) || 1500));
+    $("cfg-filter-cap").value = String(dailyCap);
+    const analysisCap = Math.max(1, Math.min(5000, Number(genOpts.analysis_daily_cap) || 100));
+    $("cfg-analysis-cap").value = String(analysisCap);
+    const quals = data.ccLensQualifiers && typeof data.ccLensQualifiers === "object" ? data.ccLensQualifiers : {};
+    document.querySelectorAll(".cfg-q").forEach((i) => {
+      i.value = typeof quals[i.dataset.lens] === "string" ? quals[i.dataset.lens] : "";
+    });
+    const fs = data.ccFilterStats;
+    const todayStr = (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    })();
+    const isToday = Boolean(fs && fs.date === todayStr);
+    const usedToday = isToday ? Number(fs.count) || 0 : 0;
+    const avgMs = isToday && Number(fs.avgLatencyMs) > 0 ? fs.avgLatencyMs : 0;
+    const latText = avgMs ? ` · 平均延迟 ${(avgMs / 1000).toFixed(1)}s` : "";
+    $("filter-stats").textContent = `今日已判断 ${usedToday} / ${dailyCap} 条${latText}`;
+    const hitsToday = isToday ? Number(fs.hits) || 0 : 0;
+    const unkToday = isToday ? Number(fs.unk) || 0 : 0;
+    const missToday = isToday ? Number(fs.miss) || 0 : 0;
+    const skipToday = isToday ? Number(fs.localSkip) || 0 : 0;
+    const anaOk = isToday ? Number(fs.analysisOk) || 0 : 0;
+    const anaFail = isToday ? Number(fs.analysisFail) || 0 : 0;
+    const tokIn = isToday ? Number(fs.tokensIn) || 0 : 0;
+    const tokOut = isToday ? Number(fs.tokensOut) || 0 : 0;
+    const tokText = tokIn || tokOut ? ` · Token ${tokIn}/${tokOut}` : "";
+    $("filter-stats-detail").textContent = `命中 ${hitsToday} · ? ${unkToday} · 0 ${missToday} · 跳过 ${skipToday} · 分析 ${anaOk}/${anaFail}${tokText}`;
+    if (chrome.storage.session) {
+      chrome.storage.session.get("ccBgAuthExpired").then((sd) => {
+        const el = $("bg-auth-expired-banner");
+        if (el) el.style.display = sd && sd.ccBgAuthExpired ? "block" : "none";
+      }).catch(() => {});
+    }
+
+    let filterLogCache = Array.isArray(data.ccFilterLog) ? data.ccFilterLog : [];
+    const renderFilterLog = () => {
+      const q = ($("filter-log-search").value || "").trim().toLowerCase();
+      const box = $("filter-log-list");
+      const list = q
+        ? filterLogCache.filter((x) => String(x.author || "").toLowerCase().includes(q))
+        : filterLogCache;
+      if (!list.length) {
+        box.textContent = q ? "无匹配作者记录" : "暂无判断日志";
+        return;
+      }
+      box.innerHTML = list
+        .slice(0, 100)
+        .map((x) => {
+          const t = x.ts ? new Date(x.ts).toTimeString().slice(0, 8) : "";
+          const au = String(x.author || "未知").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
+          const sn = String(x.snippet || "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
+          const rs = String(x.result || "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
+          return `<div style="padding:3px 0;border-bottom:1px solid rgba(120,113,108,0.12);"><b>${rs}</b> · ${au} <span style="color:#78716c;">${t}</span><div style="color:#57534e;">${sn}</div></div>`;
+        })
+        .join("");
+    };
+    $("filter-log-search").addEventListener("input", renderFilterLog);
+    $("btn-clear-filter-log").addEventListener("click", () => {
+      chrome.runtime.sendMessage({ type: "CCAGENT_FILTER_LOG_CLEAR" }, () => {
+        filterLogCache = [];
+        renderFilterLog();
+      });
+    });
+    renderFilterLog();
+    const lib = Array.isArray(data.ccLibrary) ? data.ccLibrary : [];
+    const missedCount = lib.filter((x) => {
+      if (x.status === "read" || x.engaged) return false;
+      return x.captureMode === "all" ? (Number(x.visibleMs) || 0) < 1500 : true;
+    }).length;
+    const voted = lib.filter((x) => x.vote === "up" || x.vote === "down");
+    const upCount = voted.filter((x) => x.vote === "up").length;
+    const upRate = voted.length ? `${Math.round((upCount / voted.length) * 100)}% (${upCount}/${voted.length})` : "—";
+    $("lib-metrics").textContent = `收录库：共 ${lib.length} 条 · 未深入/漏看 ${missedCount} · 👍 率 ${upRate}`;
+    if (chrome.storage.local.getBytesInUse) {
+      chrome.storage.local.getBytesInUse("ccLibrary").then((bytes) => {
+        const mb = ((Number(bytes) || 0) / (1024 * 1024)).toFixed(2);
+        $("lib-metrics").textContent = `收录库：共 ${lib.length} 条 · 未深入/漏看 ${missedCount} · 👍 率 ${upRate} · 占用 ${mb} MB`;
+      }).catch(() => {});
+    }
+    const fbCount = Array.isArray(data.ccFilterFeedback) ? data.ccFilterFeedback.length : 0;
+    $("btn-copy-feedback").textContent = `复制漏判反馈（${fbCount}）`;
+    $("cfg-no-thinking").checked = genOpts.no_thinking !== undefined ? Boolean(genOpts.no_thinking) : true;
     $("cfg-x-video").checked = Boolean(genOpts.x_video);
     syncPersonaPills();
     renderGrokOAuthStatus(data.ccGrokOAuth || null);
